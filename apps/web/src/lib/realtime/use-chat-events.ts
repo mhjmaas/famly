@@ -6,6 +6,7 @@ import type { Socket } from "socket.io-client";
 import { toast } from "sonner";
 import { useNotificationTranslations } from "@/hooks/use-notification-translations";
 import { i18n } from "@/i18n/config";
+import { AI_SENDER_ID } from "@/lib/utils/ai-message-utils";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
   addMessageFromEvent,
@@ -14,7 +15,11 @@ import {
   selectActiveChatId,
   updateChatFromEvent,
 } from "@/store/slices/chat.slice";
-import { selectFamilyMembers } from "@/store/slices/family.slice";
+import {
+  selectCurrentFamily,
+  selectFamilyMembers,
+} from "@/store/slices/family.slice";
+import { selectAISettings } from "@/store/slices/settings.slice";
 import type { ChatEventPayloads } from "./types";
 
 /**
@@ -34,6 +39,8 @@ export function useChatEvents(
   const router = useRouter();
   const activeChatId = useAppSelector(selectActiveChatId);
   const familyMembers = useAppSelector(selectFamilyMembers);
+  const currentFamily = useAppSelector(selectCurrentFamily);
+  const aiSettings = useAppSelector(selectAISettings(currentFamily?.familyId));
   const t = useNotificationTranslations();
 
   const locale = useMemo(() => {
@@ -45,11 +52,19 @@ export function useChatEvents(
   }, []);
 
   const getSenderName = useMemo(() => {
-    return (senderId: string) =>
-      familyMembers.find((member) => member.memberId === senderId)?.name ||
-      t.chat?.unknownSender ||
-      "Someone";
-  }, [familyMembers, t.chat]);
+    return (senderId: string) => {
+      // Check if the sender is the AI assistant
+      if (senderId === AI_SENDER_ID) {
+        return aiSettings?.aiName || "AI Assistant";
+      }
+      // Otherwise look up in family members
+      return (
+        familyMembers.find((member) => member.memberId === senderId)?.name ||
+        t.chat?.unknownSender ||
+        "Someone"
+      );
+    };
+  }, [familyMembers, aiSettings?.aiName, t.chat]);
 
   // Join/leave chat rooms when active chat changes
   useEffect(() => {
