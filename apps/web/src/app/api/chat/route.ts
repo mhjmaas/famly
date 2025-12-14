@@ -54,15 +54,15 @@ const LANGUAGE_MAP: Record<string, string> = {
   "en-US": "English",
 };
 
-function buildTools(webSearchEnabled: boolean): Record<string, Tool> {
+function buildTools(
+  webSearchEnabled: boolean,
+  userRole?: string,
+): Record<string, Tool> {
   const tools: Record<string, Tool> = {
     familyMembersTool,
     currentDateTimeTool,
     karmaBalanceTool,
-    modifyKarmaTool,
     checkContributionGoalTool,
-    deductContributionGoalTool,
-    createContributionGoalTool,
     listRewardsTool,
     listFavouriteRewardsTool,
     claimRewardTool,
@@ -89,6 +89,13 @@ function buildTools(webSearchEnabled: boolean): Record<string, Tool> {
     updateRecipeTool,
     deleteRecipeTool,
   };
+
+  // Only parents can modify karma and manage contribution goals
+  if (userRole === "Parent") {
+    tools.modifyKarmaTool = modifyKarmaTool;
+    tools.deductContributionGoalTool = deductContributionGoalTool;
+    tools.createContributionGoalTool = createContributionGoalTool;
+  }
 
   if (webSearchEnabled) {
     tools.webSearchTool = webSearchTool;
@@ -124,6 +131,7 @@ function createModel(
 async function getUserContext(cookieHeader: string) {
   const meResponse = await getMe(cookieHeader);
   const familyId = meResponse.user.families?.[0]?.familyId;
+  const userRole = meResponse.user.families?.[0]?.role;
 
   if (!familyId) {
     throw new Error("No family found");
@@ -139,7 +147,7 @@ async function getUserContext(cookieHeader: string) {
     familyId,
   });
 
-  return { settings, instructions };
+  return { settings, instructions, userRole };
 }
 
 export async function POST(req: Request) {
@@ -152,9 +160,10 @@ export async function POST(req: Request) {
 
   try {
     const cookieHeader = await getCookieHeader();
-    const { settings, instructions } = await getUserContext(cookieHeader);
+    const { settings, instructions, userRole } =
+      await getUserContext(cookieHeader);
 
-    const tools = buildTools(webSearchEnabled);
+    const tools = buildTools(webSearchEnabled, userRole);
     const model = createModel(
       settings.aiSettings.provider,
       settings.aiSettings.modelName,

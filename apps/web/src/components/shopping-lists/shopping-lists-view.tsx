@@ -235,18 +235,18 @@ export function ShoppingListsView({ dict, familyId }: ShoppingListsViewProps) {
       {/* Header */}
       <div
         data-testid="shopping-lists-header"
-        className="flex items-center justify-between"
+        className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
       >
         <div>
           <h1
             data-testid="shopping-lists-title"
-            className="text-2xl font-bold tracking-tight"
+            className="hidden sm:block text-3xl font-bold"
           >
             {t.title}
           </h1>
           <p
             data-testid="shopping-lists-description"
-            className="text-muted-foreground"
+            className="text-muted-foreground text-center sm:text-left"
           >
             {t.description}
           </p>
