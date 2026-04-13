@@ -8,13 +8,15 @@ import type { ObjectId } from "mongodb";
  * - manual_grant: Karma manually granted by a parent
  * - reward_redemption: Karma deducted for redeeming a reward
  * - contribution_goal_weekly: Karma awarded for weekly contribution goal
+ * - reset: Karma set to a specific value by a parent
  */
 export type KarmaSource =
   | "task_completion"
   | "task_uncomplete"
   | "manual_grant"
   | "reward_redemption"
-  | "contribution_goal_weekly";
+  | "contribution_goal_weekly"
+  | "reset";
 
 /**
  * Member karma aggregate
@@ -44,6 +46,13 @@ export interface KarmaEvent {
     taskId?: string; // For task_completion source
     grantedBy?: string; // For manual_grant source
     claimId?: string; // For reward_redemption source
+    setBy?: string; // For reset source - user who performed the set
+    previousTotal?: number; // For reset source - karma total before set
+    targetValue?: number; // For reset source - karma total after set
+    goalId?: string; // For contribution_goal_weekly source
+    weekStartDate?: string; // For contribution_goal_weekly source
+    originalMaxKarma?: number; // For contribution_goal_weekly source
+    totalDeductions?: number; // For contribution_goal_weekly source
   };
   createdAt: Date;
 }
@@ -61,6 +70,13 @@ export interface AwardKarmaInput {
     taskId?: string;
     grantedBy?: string;
     claimId?: string;
+    setBy?: string;
+    previousTotal?: number;
+    targetValue?: number;
+    goalId?: string;
+    weekStartDate?: string;
+    originalMaxKarma?: number;
+    totalDeductions?: number;
   };
 }
 

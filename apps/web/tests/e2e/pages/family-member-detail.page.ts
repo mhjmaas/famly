@@ -25,6 +25,7 @@ export class FamilyMemberDetailPage {
     readonly actionsButton: Locator;
     readonly actionEditMember: Locator;
     readonly actionRemoveMember: Locator;
+    readonly actionModifyKarma: Locator;
 
     // Karma Card
     readonly karmaCard: Locator;
@@ -41,6 +42,7 @@ export class FamilyMemberDetailPage {
     // Dialogs
     readonly editRoleDialog: Locator;
     readonly removeMemberDialog: Locator;
+    readonly modifyKarmaDialog: Locator;
 
     constructor(page: Page) {
         this.page = page;
@@ -64,6 +66,7 @@ export class FamilyMemberDetailPage {
         this.actionsButton = page.getByTestId("member-actions-button");
         this.actionEditMember = page.getByTestId("action-edit-member");
         this.actionRemoveMember = page.getByTestId("action-remove-member");
+        this.actionModifyKarma = page.getByTestId("action-modify-karma");
 
         // Karma Card
         this.karmaCard = page.getByTestId("member-karma-card");
@@ -81,6 +84,9 @@ export class FamilyMemberDetailPage {
         this.editRoleDialog = page.getByRole("dialog", { name: /edit.*role/i });
         this.removeMemberDialog = page.getByRole("alertdialog", {
             name: /remove.*member/i,
+        });
+        this.modifyKarmaDialog = page.getByRole("dialog", {
+            name: /modify.*karma/i,
         });
     }
 
@@ -121,6 +127,50 @@ export class FamilyMemberDetailPage {
     async clickRemoveMember() {
         await this.openActionsMenu();
         await this.actionRemoveMember.click();
+    }
+
+    /**
+     * Click modify karma action
+     */
+    async clickModifyKarma() {
+        await this.openActionsMenu();
+        await this.actionModifyKarma.click();
+    }
+
+    /**
+     * Set karma value in modify karma dialog
+     */
+    async setKarmaValue(value: number) {
+        const input = this.modifyKarmaDialog.getByLabel(/karma value/i);
+        await input.fill(value.toString());
+    }
+
+    /**
+     * Set description in modify karma dialog
+     */
+    async setKarmaDescription(description: string) {
+        const input = this.modifyKarmaDialog.getByLabel(/description/i);
+        await input.fill(description);
+    }
+
+    /**
+     * Submit modify karma dialog
+     */
+    async submitModifyKarma() {
+        const button = this.modifyKarmaDialog.getByRole("button", {
+            name: /set karma/i,
+        });
+        await button.click();
+    }
+
+    /**
+     * Close modify karma dialog
+     */
+    async closeModifyKarmaDialog() {
+        const button = this.modifyKarmaDialog.getByRole("button", {
+            name: /cancel/i,
+        });
+        await button.click();
     }
 
     /**

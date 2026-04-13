@@ -13,7 +13,8 @@
         },
         "actions": {
           "editMember": "Edit Member",
-          "removeMember": "Remove Member"
+          "removeMember": "Remove Member",
+          "modifyKarma": "Modify Karma"
         },
         "karmaCard": {
           "amountLabel": "Karma Amount",
@@ -25,6 +26,24 @@
           "deductButton": "Deduct Karma",
           "success": "Karma updated successfully",
           "error": "Failed to update karma"
+        },
+        "modifyKarmaDialog": {
+          "title": "Modify Karma",
+          "description": "Set {name}'s karma to a specific value",
+          "valueLabel": "Karma Value",
+          "valuePlaceholder": "e.g., 50",
+          "valueHelper": "Enter a value between 0 and 100,000",
+          "descriptionLabel": "Description (optional)",
+          "descriptionPlaceholder": "Explain the reason for this change...",
+          "cancel": "Cancel",
+          "save": "Set Karma",
+          "success": "Karma updated successfully"
+        },
+        "errors": {
+          "modifyKarmaFailed": "Failed to modify karma",
+          "invalidValue": "Please enter a valid karma value",
+          "valueTooHigh": "Karma value cannot exceed 100,000",
+          "valueTooLow": "Karma value cannot be negative"
         }
       }
     }

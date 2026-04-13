@@ -55,3 +55,53 @@ export function validateGrantKarma(
     throw error;
   }
 }
+
+/**
+ * Zod schema for set karma payload validation
+ *
+ * Validates:
+ * - userId: Valid ObjectId string format
+ * - value: Non-negative integer between 0 and 100,000 (the exact karma total to set)
+ * - description: Optional string, max 500 characters
+ */
+export const setKarmaSchema = z.object({
+  userId: zodObjectId,
+
+  value: z
+    .number()
+    .int("Value must be an integer")
+    .min(0, "Value must be 0 or higher")
+    .max(100000, "Value cannot exceed 100,000"),
+
+  description: z
+    .string()
+    .max(500, "Description cannot exceed 500 characters")
+    .optional(),
+});
+
+export type SetKarmaPayload = z.infer<typeof setKarmaSchema>;
+
+/**
+ * Express middleware to validate set karma request body
+ */
+export function validateSetKarma(
+  req: Request,
+  _res: Response,
+  next: NextFunction,
+): void {
+  try {
+    // Validate and transform request body
+    const validated = setKarmaSchema.parse(req.body);
+
+    // Replace request body with validated data
+    req.body = validated;
+
+    next();
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      const firstError = error.issues[0];
+      throw HttpError.badRequest(firstError.message);
+    }
+    throw error;
+  }
+}

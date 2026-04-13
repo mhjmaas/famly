@@ -39,6 +39,7 @@ import { ActivityTimeline } from "../profile/activity-timeline";
 import { EditRoleDialog } from "./edit-role-dialog";
 import { MemberContributionGoalView } from "./member-contribution-goal-view";
 import { MemberKarmaCard } from "./member-karma-card";
+import { ModifyKarmaDialog } from "./modify-karma-dialog";
 import { RemoveMemberDialog } from "./remove-member-dialog";
 
 interface MemberDetailViewProps {
@@ -71,6 +72,7 @@ export function MemberDetailView({
   const [isEditRoleDialogOpen, setIsEditRoleDialogOpen] = useState(false);
   const [isRemoveMemberDialogOpen, setIsRemoveMemberDialogOpen] =
     useState(false);
+  const [isModifyKarmaDialogOpen, setIsModifyKarmaDialogOpen] = useState(false);
   const [selectedTab, setSelectedTab] = useState<string>(() => {
     const paramTab = searchParams?.get("tab");
     return (paramTab ?? "contribution-goal") || "contribution-goal";
@@ -104,8 +106,7 @@ export function MemberDetailView({
     setTabInUrl(tab);
   };
 
-  // Fetch member activity events on mount
-  useEffect(() => {
+  const handleRefreshActivities = useCallback(() => {
     if (currentFamily?.familyId && memberId) {
       dispatch(
         fetchMemberActivityEvents({
@@ -115,6 +116,11 @@ export function MemberDetailView({
       );
     }
   }, [dispatch, currentFamily?.familyId, memberId]);
+
+  // Fetch member activity events on mount
+  useEffect(() => {
+    handleRefreshActivities();
+  }, [handleRefreshActivities]);
 
   // Get current user's role in the current family
   const currentUserRole =
@@ -270,6 +276,12 @@ export function MemberDetailView({
                     {dict.pages.memberDetail.actions.editMember}
                   </DropdownMenuItem>
                   <DropdownMenuItem
+                    onClick={() => setIsModifyKarmaDialogOpen(true)}
+                    data-testid="action-modify-karma"
+                  >
+                    {dict.pages.memberDetail.actions.modifyKarma}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
                     onClick={() => setIsRemoveMemberDialogOpen(true)}
                     className="text-destructive focus:text-destructive"
                     data-testid="action-remove-member"
@@ -326,6 +338,16 @@ export function MemberDetailView({
             member={member}
             familyId={currentFamily.familyId}
             dict={dict.pages.family}
+          />
+
+          <ModifyKarmaDialog
+            isOpen={isModifyKarmaDialogOpen}
+            onClose={() => setIsModifyKarmaDialogOpen(false)}
+            onSuccess={handleRefreshActivities}
+            member={member}
+            familyId={currentFamily.familyId}
+            currentKarma={memberKarma}
+            dict={dict.pages.memberDetail}
           />
 
           <RemoveMemberDialog

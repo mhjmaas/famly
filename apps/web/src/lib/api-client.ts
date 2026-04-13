@@ -44,6 +44,8 @@ import type {
   Recipe,
   RegisterRequest,
   Reward,
+  SetKarmaRequest,
+  SetKarmaResponse,
   ShoppingList,
   Task,
   TaskQueryParams,
@@ -258,6 +260,23 @@ export async function grantKarma(
 ): Promise<GrantKarmaResponse> {
   return apiClient<GrantKarmaResponse>(`/v1/families/${familyId}/karma/grant`, {
     method: "POST",
+    body: data,
+    cookie,
+  });
+}
+
+export type {
+  SetKarmaRequest,
+  SetKarmaResponse,
+} from "@/types/api.types";
+
+export async function setKarma(
+  familyId: string,
+  data: SetKarmaRequest,
+  cookie?: string,
+): Promise<SetKarmaResponse> {
+  return apiClient<SetKarmaResponse>(`/v1/families/${familyId}/karma/set`, {
+    method: "PUT",
     body: data,
     cookie,
   });

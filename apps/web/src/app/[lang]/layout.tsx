@@ -182,6 +182,7 @@ export default async function LocaleLayout({
             updateRole: { isLoading: false, error: null },
             removeMember: { isLoading: false, error: null },
             grantKarma: { isLoading: false, error: null },
+            setMemberKarma: { isLoading: false, error: null },
             addMember: { isLoading: false, error: null },
           },
         },

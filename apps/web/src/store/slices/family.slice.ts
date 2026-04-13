@@ -12,6 +12,8 @@ import {
   getKarmaBalance,
   grantKarma as grantKarmaApi,
   removeMember as removeMemberApi,
+  type SetKarmaRequest,
+  setKarma as setKarmaApi,
   type UpdateMemberRoleRequest,
   updateMemberRole as updateMemberRoleApi,
 } from "@/lib/api-client";
@@ -28,6 +30,7 @@ interface FamilyState {
     updateRole: { isLoading: boolean; error: string | null };
     removeMember: { isLoading: boolean; error: string | null };
     grantKarma: { isLoading: boolean; error: string | null };
+    setMemberKarma: { isLoading: boolean; error: string | null };
     addMember: { isLoading: boolean; error: string | null };
   };
 }
@@ -41,6 +44,7 @@ const initialState: FamilyState = {
     updateRole: { isLoading: false, error: null },
     removeMember: { isLoading: false, error: null },
     grantKarma: { isLoading: false, error: null },
+    setMemberKarma: { isLoading: false, error: null },
     addMember: { isLoading: false, error: null },
   },
 };
@@ -131,6 +135,32 @@ export const grantMemberKarma = createAsyncThunk(
     dispatch(
       setKarma({ userId: response.userId, balance: response.totalKarma }),
     );
+
+    return response;
+  },
+);
+
+export const setMemberKarma = createAsyncThunk(
+  "family/setMemberKarma",
+  async (
+    {
+      familyId,
+      userId,
+      value,
+      description,
+    }: {
+      familyId: string;
+      userId: string;
+      value: number;
+      description?: string;
+    },
+    { dispatch },
+  ) => {
+    const data: SetKarmaRequest = { userId, value, description };
+    const response = await setKarmaApi(familyId, data);
+
+    // Update karma slice with the new balance
+    dispatch(setKarma({ userId: response.userId, balance: response.newTotal }));
 
     return response;
   },
@@ -260,6 +290,21 @@ const familySlice = createSlice({
         state.operations.grantKarma.isLoading = false;
         state.operations.grantKarma.error =
           action.error.message || "Failed to grant karma";
+      })
+      // setMemberKarma
+      .addCase(setMemberKarma.pending, (state) => {
+        state.operations.setMemberKarma.isLoading = true;
+        state.operations.setMemberKarma.error = null;
+      })
+      .addCase(setMemberKarma.fulfilled, (state) => {
+        state.operations.setMemberKarma.isLoading = false;
+        state.operations.setMemberKarma.error = null;
+        // Karma is now managed entirely in the karma slice
+      })
+      .addCase(setMemberKarma.rejected, (state, action) => {
+        state.operations.setMemberKarma.isLoading = false;
+        state.operations.setMemberKarma.error =
+          action.error.message || "Failed to set karma";
       })
       // addFamilyMember
       .addCase(addFamilyMember.pending, (state) => {
