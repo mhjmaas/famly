@@ -10,6 +10,7 @@ import { KarmaService } from "../services/karma.service";
 import { createGetBalanceRoute } from "./get-balance.route";
 import { createGetHistoryRoute } from "./get-history.route";
 import { createGrantKarmaRoute } from "./grant-karma.route";
+import { createSetKarmaRoute } from "./set-karma.route";
 
 /**
  * Karma router
@@ -41,6 +42,7 @@ export function createKarmaRouter(): Router {
   router.use("/balance", createGetBalanceRoute(karmaService));
   router.use("/history", createGetHistoryRoute(karmaService));
   router.use("/grant", createGrantKarmaRoute(karmaService));
+  router.use("/set", createSetKarmaRoute(karmaService));
 
   return router;
 }

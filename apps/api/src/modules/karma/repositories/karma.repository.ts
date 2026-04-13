@@ -102,6 +102,46 @@ export class KarmaRepository {
   }
 
   /**
+   * Set member karma to a specific value (replaces current value)
+   * Uses atomic $set operation to ensure consistency
+   *
+   * @param familyId - The family ID
+   * @param userId - The user ID
+   * @param value - The exact value to set
+   * @returns The updated member karma document
+   */
+  async setMemberKarmaValue(
+    familyId: ObjectId,
+    userId: ObjectId,
+    value: number,
+  ): Promise<MemberKarma> {
+    const now = new Date();
+
+    const result = await this.memberKarmaCollection.findOneAndUpdate(
+      { familyId, userId },
+      {
+        $set: { totalKarma: value, updatedAt: now },
+        $setOnInsert: {
+          _id: new ObjectId(),
+          familyId,
+          userId,
+          createdAt: now,
+        },
+      },
+      {
+        upsert: true,
+        returnDocument: "after",
+      },
+    );
+
+    if (!result) {
+      throw new Error("Failed to set member karma value");
+    }
+
+    return result;
+  }
+
+  /**
    * Create a new karma event
    *
    * @param event - The karma event (without _id and createdAt)

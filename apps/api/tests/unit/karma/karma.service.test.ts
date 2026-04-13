@@ -611,4 +611,330 @@ describe("KarmaService", () => {
       expect(mockKarmaRepository.createKarmaEvent).not.toHaveBeenCalled();
     });
   });
+
+  describe("setKarmaValue", () => {
+    it("should set karma to specific value when setter is a parent", async () => {
+      const familyId = fromObjectId(new ObjectId());
+      const userId = fromObjectId(new ObjectId());
+      const setBy = fromObjectId(new ObjectId());
+      const familyObjectId = new ObjectId(familyId);
+      const userObjectId = new ObjectId(userId);
+      const setByObjectId = new ObjectId(setBy);
+      const targetValue = 100;
+
+      mockMembershipRepository.findByFamilyAndUser
+        .mockResolvedValueOnce({
+          _id: new ObjectId(),
+          familyId: familyObjectId,
+          userId: setByObjectId,
+          role: FamilyRole.Parent,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .mockResolvedValueOnce({
+          _id: new ObjectId(),
+          familyId: familyObjectId,
+          userId: userObjectId,
+          role: FamilyRole.Child,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        });
+
+      const karmaEvent: KarmaEvent = {
+        _id: new ObjectId(),
+        familyId: familyObjectId,
+        userId: userObjectId,
+        amount: 100,
+        source: "reset",
+        description: "Set karma to 100",
+        metadata: {
+          setBy: setBy.toString(),
+          previousTotal: 0,
+          targetValue: 100,
+        },
+        createdAt: new Date(),
+      };
+
+      mockKarmaRepository.createKarmaEvent.mockResolvedValue(karmaEvent);
+      mockKarmaRepository.setMemberKarmaValue = jest.fn().mockResolvedValue({
+        _id: new ObjectId(),
+        familyId: familyObjectId,
+        userId: userObjectId,
+        totalKarma: targetValue,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      const result = await karmaService.setKarmaValue(
+        familyId,
+        userId,
+        targetValue,
+        "Set karma to 100",
+        setBy,
+      );
+
+      expect(result.source).toBe("reset");
+      expect(result.amount).toBe(100);
+      expect(result.metadata?.setBy).toBe(setBy.toString());
+      expect(mockKarmaRepository.setMemberKarmaValue).toHaveBeenCalledWith(
+        familyObjectId,
+        userObjectId,
+        targetValue,
+      );
+    });
+
+    it("should set karma to zero (reset)", async () => {
+      const familyId = fromObjectId(new ObjectId());
+      const userId = fromObjectId(new ObjectId());
+      const setBy = fromObjectId(new ObjectId());
+      const familyObjectId = new ObjectId(familyId);
+      const userObjectId = new ObjectId(userId);
+      const setByObjectId = new ObjectId(setBy);
+
+      mockMembershipRepository.findByFamilyAndUser
+        .mockResolvedValueOnce({
+          _id: new ObjectId(),
+          familyId: familyObjectId,
+          userId: setByObjectId,
+          role: FamilyRole.Parent,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .mockResolvedValueOnce({
+          _id: new ObjectId(),
+          familyId: familyObjectId,
+          userId: userObjectId,
+          role: FamilyRole.Child,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        });
+
+      const karmaEvent: KarmaEvent = {
+        _id: new ObjectId(),
+        familyId: familyObjectId,
+        userId: userObjectId,
+        amount: -50,
+        source: "reset",
+        description: "Set karma to 0",
+        metadata: {
+          setBy: setBy.toString(),
+          previousTotal: 50,
+          targetValue: 0,
+        },
+        createdAt: new Date(),
+      };
+
+      mockKarmaRepository.createKarmaEvent.mockResolvedValue(karmaEvent);
+      mockKarmaRepository.setMemberKarmaValue = jest.fn().mockResolvedValue({
+        _id: new ObjectId(),
+        familyId: familyObjectId,
+        userId: userObjectId,
+        totalKarma: 0,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      const result = await karmaService.setKarmaValue(
+        familyId,
+        userId,
+        0,
+        "Resetting karma",
+        setBy,
+      );
+
+      expect(result.amount).toBe(-50);
+      expect(result.source).toBe("reset");
+    });
+
+    it("should calculate delta based on current karma", async () => {
+      const familyId = fromObjectId(new ObjectId());
+      const userId = fromObjectId(new ObjectId());
+      const setBy = fromObjectId(new ObjectId());
+      const familyObjectId = new ObjectId(familyId);
+      const userObjectId = new ObjectId(userId);
+      const setByObjectId = new ObjectId(setBy);
+
+      mockMembershipRepository.findByFamilyAndUser
+        .mockResolvedValueOnce({
+          _id: new ObjectId(),
+          familyId: familyObjectId,
+          userId: setByObjectId,
+          role: FamilyRole.Parent,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .mockResolvedValueOnce({
+          _id: new ObjectId(),
+          familyId: familyObjectId,
+          userId: userObjectId,
+          role: FamilyRole.Child,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        });
+
+      const karmaEvent: KarmaEvent = {
+        _id: new ObjectId(),
+        familyId: familyObjectId,
+        userId: userObjectId,
+        amount: 75,
+        source: "reset",
+        description: "Set karma to 150",
+        metadata: {
+          setBy: setBy.toString(),
+          previousTotal: 75,
+          targetValue: 150,
+        },
+        createdAt: new Date(),
+      };
+
+      mockKarmaRepository.createKarmaEvent.mockResolvedValue(karmaEvent);
+      mockKarmaRepository.setMemberKarmaValue = jest.fn().mockResolvedValue({
+        _id: new ObjectId(),
+        familyId: familyObjectId,
+        userId: userObjectId,
+        totalKarma: 150,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      const result = await karmaService.setKarmaValue(
+        familyId,
+        userId,
+        150,
+        undefined,
+        setBy,
+      );
+
+      expect(result.amount).toBe(75); // 150 - 75 = 75
+    });
+
+    it("should throw forbidden error if setter is not a family member", async () => {
+      const familyId = fromObjectId(new ObjectId());
+      const userId = fromObjectId(new ObjectId());
+      const setBy = fromObjectId(new ObjectId());
+
+      mockMembershipRepository.findByFamilyAndUser.mockResolvedValue(null);
+
+      await expect(
+        karmaService.setKarmaValue(familyId, userId, 100, undefined, setBy),
+      ).rejects.toThrow(HttpError);
+
+      await expect(
+        karmaService.setKarmaValue(familyId, userId, 100, undefined, setBy),
+      ).rejects.toThrow("User is not a member of this family");
+
+      expect(mockKarmaRepository.createKarmaEvent).not.toHaveBeenCalled();
+    });
+
+    it("should throw forbidden error if setter is not a parent", async () => {
+      const familyId = fromObjectId(new ObjectId());
+      const userId = fromObjectId(new ObjectId());
+      const setBy = fromObjectId(new ObjectId());
+
+      mockMembershipRepository.findByFamilyAndUser.mockResolvedValue({
+        _id: new ObjectId(),
+        familyId: new ObjectId(familyId),
+        userId: new ObjectId(setBy),
+        role: FamilyRole.Child, // Not a parent
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      await expect(
+        karmaService.setKarmaValue(familyId, userId, 100, undefined, setBy),
+      ).rejects.toThrow(HttpError);
+
+      await expect(
+        karmaService.setKarmaValue(familyId, userId, 100, undefined, setBy),
+      ).rejects.toThrow("Only parents can set karma");
+
+      expect(mockKarmaRepository.createKarmaEvent).not.toHaveBeenCalled();
+    });
+
+    it("should throw forbidden error if recipient is not a family member", async () => {
+      const familyId = fromObjectId(new ObjectId());
+      const userId = fromObjectId(new ObjectId());
+      const setBy = fromObjectId(new ObjectId());
+
+      mockMembershipRepository.findByFamilyAndUser
+        .mockResolvedValueOnce({
+          _id: new ObjectId(),
+          familyId: new ObjectId(familyId),
+          userId: new ObjectId(setBy),
+          role: FamilyRole.Parent,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .mockResolvedValueOnce(null); // Recipient not found
+
+      await expect(
+        karmaService.setKarmaValue(familyId, userId, 100, undefined, setBy),
+      ).rejects.toThrow(HttpError);
+
+      expect(mockKarmaRepository.createKarmaEvent).not.toHaveBeenCalled();
+    });
+
+    it("should use default description if not provided", async () => {
+      const familyId = fromObjectId(new ObjectId());
+      const userId = fromObjectId(new ObjectId());
+      const setBy = fromObjectId(new ObjectId());
+      const familyObjectId = new ObjectId(familyId);
+      const userObjectId = new ObjectId(userId);
+      const setByObjectId = new ObjectId(setBy);
+      const targetValue = 50;
+
+      mockMembershipRepository.findByFamilyAndUser
+        .mockResolvedValueOnce({
+          _id: new ObjectId(),
+          familyId: familyObjectId,
+          userId: setByObjectId,
+          role: FamilyRole.Parent,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .mockResolvedValueOnce({
+          _id: new ObjectId(),
+          familyId: familyObjectId,
+          userId: userObjectId,
+          role: FamilyRole.Child,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        });
+
+      const karmaEvent: KarmaEvent = {
+        _id: new ObjectId(),
+        familyId: familyObjectId,
+        userId: userObjectId,
+        amount: 50,
+        source: "reset",
+        description: `Set karma to ${targetValue}`,
+        metadata: {
+          setBy: setBy.toString(),
+          previousTotal: 0,
+          targetValue,
+        },
+        createdAt: new Date(),
+      };
+
+      mockKarmaRepository.createKarmaEvent.mockResolvedValue(karmaEvent);
+      mockKarmaRepository.setMemberKarmaValue = jest.fn().mockResolvedValue({
+        _id: new ObjectId(),
+        familyId: familyObjectId,
+        userId: userObjectId,
+        totalKarma: targetValue,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      const result = await karmaService.setKarmaValue(
+        familyId,
+        userId,
+        targetValue,
+        undefined,
+        setBy,
+      );
+
+      expect(result.description).toBe(`Set karma to ${targetValue}`);
+    });
+  });
 });

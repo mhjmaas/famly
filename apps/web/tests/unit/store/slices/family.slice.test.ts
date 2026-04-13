@@ -15,6 +15,7 @@ import familyReducer, {
   selectFamilyMembers,
   selectOperationError,
   selectOperationLoading,
+  setMemberKarma,
   setOperationError,
   updateMemberRole,
 } from "@/store/slices/family.slice";
@@ -29,6 +30,7 @@ jest.mock("@/lib/api-client", () => ({
   removeMember: jest.fn(),
   grantKarma: jest.fn(),
   addFamilyMember: jest.fn(),
+  setKarma: jest.fn(),
 }));
 
 import {
@@ -37,6 +39,7 @@ import {
   getKarmaBalance,
   grantKarma as grantKarmaApi,
   removeMember as removeMemberApi,
+  setKarma as setKarmaApi,
   updateMemberRole as updateMemberRoleApi,
 } from "@/lib/api-client";
 
@@ -58,6 +61,7 @@ const mockedGrantKarma = grantKarmaApi as jest.MockedFunction<
 const mockedAddFamilyMember = addFamilyMemberApi as jest.MockedFunction<
   typeof addFamilyMemberApi
 >;
+const mockedSetKarma = setKarmaApi as jest.MockedFunction<typeof setKarmaApi>;
 
 interface TestRootState {
   family: ReturnType<typeof familyReducer>;
@@ -125,6 +129,10 @@ describe("family.slice", () => {
         error: null,
       });
       expect(state.operations.grantKarma).toEqual({
+        isLoading: false,
+        error: null,
+      });
+      expect(state.operations.setMemberKarma).toEqual({
         isLoading: false,
         error: null,
       });
@@ -465,6 +473,153 @@ describe("family.slice", () => {
 
       expect(state.operations.grantKarma.isLoading).toBe(false);
       expect(state.operations.grantKarma.error).toBe(errorMessage);
+    });
+  });
+
+  describe("setMemberKarma async thunk", () => {
+    beforeEach(async () => {
+      mockedGetFamilies.mockResolvedValue([mockFamily]);
+      await store.dispatch(fetchFamilies());
+    });
+
+    it("should set operation loading state when pending", () => {
+      mockedSetKarma.mockImplementation(
+        () => new Promise(() => {}), // Never resolves
+      );
+      store.dispatch(
+        setMemberKarma({
+          familyId: "family-123",
+          userId: "member-2",
+          value: 50,
+        }),
+      );
+      const state = store.getState().family;
+
+      expect(state.operations.setMemberKarma.isLoading).toBe(true);
+      expect(state.operations.setMemberKarma.error).toBeNull();
+    });
+
+    it("should update karma slice after successful set", async () => {
+      mockedSetKarma.mockResolvedValueOnce({
+        eventId: "event-123",
+        familyId: "family-123",
+        userId: "member-2",
+        previousTotal: 50,
+        newTotal: 75,
+        description: "Bonus for good behavior",
+        setBy: "member-1",
+        createdAt: "2024-01-02T00:00:00Z",
+      });
+
+      await store.dispatch(
+        setMemberKarma({
+          familyId: "family-123",
+          userId: "member-2",
+          value: 75,
+          description: "Bonus for good behavior",
+        }),
+      );
+      const state = store.getState();
+
+      expect(state.family.operations.setMemberKarma.isLoading).toBe(false);
+      // Verify karma was updated in karma slice
+      expect(state.karma.balances["member-2"]).toBe(75);
+    });
+
+    it("should handle setting karma to zero", async () => {
+      mockedSetKarma.mockResolvedValueOnce({
+        eventId: "event-124",
+        familyId: "family-123",
+        userId: "member-2",
+        previousTotal: 50,
+        newTotal: 0,
+        description: "Reset karma",
+        setBy: "member-1",
+        createdAt: "2024-01-02T00:00:00Z",
+      });
+
+      await store.dispatch(
+        setMemberKarma({
+          familyId: "family-123",
+          userId: "member-2",
+          value: 0,
+          description: "Reset karma",
+        }),
+      );
+
+      const state = store.getState();
+      expect(state.karma.balances["member-2"]).toBe(0);
+    });
+
+    it("should call setKarma with correct parameters", async () => {
+      mockedSetKarma.mockResolvedValueOnce({
+        eventId: "event-125",
+        familyId: "family-123",
+        userId: "member-2",
+        previousTotal: 50,
+        newTotal: 100,
+        description: "Updated",
+        setBy: "member-1",
+        createdAt: "2024-01-02T00:00:00Z",
+      });
+
+      await store.dispatch(
+        setMemberKarma({
+          familyId: "family-123",
+          userId: "member-2",
+          value: 100,
+          description: "Updated",
+        }),
+      );
+
+      expect(mockedSetKarma).toHaveBeenCalledWith("family-123", {
+        userId: "member-2",
+        value: 100,
+        description: "Updated",
+      });
+    });
+
+    it("should call setKarma without description when not provided", async () => {
+      mockedSetKarma.mockResolvedValueOnce({
+        eventId: "event-126",
+        familyId: "family-123",
+        userId: "member-2",
+        previousTotal: 50,
+        newTotal: 100,
+        setBy: "member-1",
+        createdAt: "2024-01-02T00:00:00Z",
+      });
+
+      await store.dispatch(
+        setMemberKarma({
+          familyId: "family-123",
+          userId: "member-2",
+          value: 100,
+        }),
+      );
+
+      expect(mockedSetKarma).toHaveBeenCalledWith("family-123", {
+        userId: "member-2",
+        value: 100,
+        description: undefined,
+      });
+    });
+
+    it("should set operation error when rejected", async () => {
+      const errorMessage = "Failed to set karma";
+      mockedSetKarma.mockRejectedValueOnce(new Error(errorMessage));
+
+      await store.dispatch(
+        setMemberKarma({
+          familyId: "family-123",
+          userId: "member-2",
+          value: 75,
+        }),
+      );
+      const state = store.getState().family;
+
+      expect(state.operations.setMemberKarma.isLoading).toBe(false);
+      expect(state.operations.setMemberKarma.error).toBe(errorMessage);
     });
   });
 

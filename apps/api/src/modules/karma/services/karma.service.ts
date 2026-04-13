@@ -402,6 +402,160 @@ export class KarmaService {
   }
 
   /**
+   * Set karma to a specific value for a user (parent-only operation)
+   *
+   * @param familyId - The family ID
+   * @param userId - The user ID to set karma for
+   * @param value - The target karma value (must be >= 0)
+   * @param description - Optional description for the set operation
+   * @param setBy - The user ID of the parent performing the operation
+   * @returns The created karma event and updated total
+   * @throws HttpError if setter is not a parent or recipient is not a family member
+   */
+  async setKarmaValue(
+    familyId: string,
+    userId: string,
+    value: number,
+    description: string | undefined,
+    setBy: string,
+  ): Promise<KarmaEvent> {
+    let normalizedFamilyId: ObjectIdString | undefined;
+    let normalizedUserId: ObjectIdString | undefined;
+    let normalizedSetBy: ObjectIdString | undefined;
+    try {
+      normalizedFamilyId = validateObjectId(familyId, "familyId");
+      normalizedUserId = validateObjectId(userId, "userId");
+      normalizedSetBy = validateObjectId(setBy, "setBy");
+
+      // Verify setter is a parent in the family
+      const setterMembership =
+        await this.membershipRepository.findByFamilyAndUser(
+          normalizedFamilyId,
+          normalizedSetBy,
+        );
+
+      if (!setterMembership) {
+        throw HttpError.forbidden("User is not a member of this family");
+      }
+
+      if (setterMembership.role !== FamilyRole.Parent) {
+        throw HttpError.forbidden("Only parents can set karma");
+      }
+
+      // Verify recipient is a family member
+      const recipientMembership =
+        await this.membershipRepository.findByFamilyAndUser(
+          normalizedFamilyId,
+          normalizedUserId,
+        );
+
+      if (!recipientMembership) {
+        throw HttpError.forbidden("Recipient is not a member of this family");
+      }
+
+      const familyObjectId = toObjectId(normalizedFamilyId, "familyId");
+      const userObjectId = toObjectId(normalizedUserId, "userId");
+
+      // Get current karma to calculate delta
+      const currentMemberKarma = await this.karmaRepository.findMemberKarma(
+        familyObjectId,
+        userObjectId,
+      );
+      const currentTotal = currentMemberKarma?.totalKarma ?? 0;
+      const delta = value - currentTotal;
+
+      logger.info("Setting karma to specific value", {
+        familyId: normalizedFamilyId,
+        userId: normalizedUserId,
+        currentTotal,
+        targetValue: value,
+        delta,
+        setBy: normalizedSetBy,
+      });
+
+      // Create karma event with the delta as the amount
+      const karmaEvent = await this.karmaRepository.createKarmaEvent({
+        familyId: familyObjectId,
+        userId: userObjectId,
+        amount: delta,
+        source: "reset",
+        description: description || `Set karma to ${value}`,
+        metadata: {
+          setBy: normalizedSetBy,
+          previousTotal: currentTotal,
+          targetValue: value,
+        },
+      });
+
+      // Set member karma total to the exact value atomically
+      await this.karmaRepository.setMemberKarmaValue(
+        familyObjectId,
+        userObjectId,
+        value,
+      );
+
+      logger.info("Karma set successfully", {
+        eventId: karmaEvent._id.toString(),
+        familyId: normalizedFamilyId,
+        userId: normalizedUserId,
+        previousTotal: currentTotal,
+        newTotal: value,
+      });
+
+      // Record activity event for karma set
+      if (this.activityEventService) {
+        try {
+          const changeDescription =
+            delta > 0
+              ? `karma increased by ${delta}`
+              : delta < 0
+                ? `karma decreased by ${Math.abs(delta)}`
+                : "karma reset";
+
+          await this.activityEventService.recordEvent({
+            userId: normalizedUserId,
+            type: "KARMA",
+            title: "Karma modified",
+            description:
+              description || `Set karma to ${value} (${changeDescription})`,
+            detail: "MODIFIED",
+            metadata: { karma: value },
+            templateKey: "activity.karma.modified",
+            templateParams: {
+              value: value.toString(),
+              description: description ?? "",
+              change: delta.toString(),
+            },
+          });
+        } catch (error) {
+          logger.error("Failed to record activity event for karma set", {
+            eventId: karmaEvent._id.toString(),
+            error,
+          });
+        }
+      }
+
+      // Emit real-time event for karma set
+      emitKarmaAwarded(karmaEvent);
+
+      return karmaEvent;
+    } catch (error) {
+      if (error instanceof HttpError) {
+        throw error;
+      }
+
+      logger.error("Failed to set karma", {
+        familyId: normalizedFamilyId ?? familyId,
+        userId: normalizedUserId ?? userId,
+        setBy: normalizedSetBy ?? setBy,
+        error,
+      });
+
+      throw error;
+    }
+  }
+
+  /**
    * Deduct karma from a user (for reward redemption)
    *
    * @param input - Deduct karma input with familyId, userId, amount, claimId, rewardName

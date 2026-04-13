@@ -105,6 +105,23 @@ export interface GrantKarmaResponse {
   createdAt: string;
 }
 
+export interface SetKarmaRequest {
+  userId: string;
+  value: number; // 0 to 100000
+  description?: string; // max 500 chars
+}
+
+export interface SetKarmaResponse {
+  eventId: string;
+  familyId: string;
+  userId: string;
+  previousTotal: number;
+  newTotal: number;
+  description: string | null;
+  setBy: string;
+  createdAt: string;
+}
+
 export interface AddFamilyMemberRequest {
   email: string;
   password: string;

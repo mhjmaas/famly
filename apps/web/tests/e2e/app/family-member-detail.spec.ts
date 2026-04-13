@@ -349,6 +349,211 @@ test.describe("Family Member Detail Page", () => {
         });
     });
 
+    test.describe("Modify Karma", () => {
+        test("should open modify karma dialog", async ({ page }) => {
+            if (!memberId) test.skip();
+
+            await memberDetailPage.goto(memberId);
+            await waitForPageLoad(page);
+
+            await memberDetailPage.clickModifyKarma();
+
+            await expect(memberDetailPage.modifyKarmaDialog).toBeVisible({
+                timeout: 5000,
+            });
+        });
+
+        test("should set karma to specific value successfully", async ({
+            page,
+        }) => {
+            if (!memberId) test.skip();
+
+            await memberDetailPage.goto(memberId);
+            await waitForPageLoad(page);
+
+            const initialKarma = await memberDetailPage.getKarmaAmount();
+
+            await memberDetailPage.clickModifyKarma();
+            await memberDetailPage.setKarmaValue(100);
+            await memberDetailPage.setKarmaDescription("Setting karma to 100");
+            await memberDetailPage.submitModifyKarma();
+
+            // Wait for success toast
+            await expect(
+                page.getByText(/karma.*updated successfully/i)
+            ).toBeVisible({
+                timeout: 5000,
+            });
+
+            // Verify karma was set to the new value
+            const newKarma = await memberDetailPage.getKarmaAmount();
+            expect(Number(newKarma)).toBe(100);
+        });
+
+        test("should set karma to zero (reset)", async ({ page }) => {
+            if (!memberId) test.skip();
+
+            await memberDetailPage.goto(memberId);
+            await waitForPageLoad(page);
+
+            await memberDetailPage.clickModifyKarma();
+            await memberDetailPage.setKarmaValue(0);
+            await memberDetailPage.setKarmaDescription("Resetting karma");
+            await memberDetailPage.submitModifyKarma();
+
+            // Wait for success toast
+            await expect(
+                page.getByText(/karma.*updated successfully/i)
+            ).toBeVisible({
+                timeout: 5000,
+            });
+
+            // Verify karma was set to 0
+            const newKarma = await memberDetailPage.getKarmaAmount();
+            expect(Number(newKarma)).toBe(0);
+        });
+
+        test("should validate that karma value is required", async ({
+            page,
+        }) => {
+            if (!memberId) test.skip();
+
+            await memberDetailPage.goto(memberId);
+            await waitForPageLoad(page);
+
+            await memberDetailPage.clickModifyKarma();
+            // Don't set any value, just try to submit
+            const submitButton = memberDetailPage.modifyKarmaDialog.getByRole(
+                "button",
+                { name: /set karma/i }
+            );
+
+            // Button should be disabled when no value is entered
+            await expect(submitButton).toBeDisabled();
+        });
+
+        test("should validate that karma value cannot be negative", async ({
+            page,
+        }) => {
+            if (!memberId) test.skip();
+
+            await memberDetailPage.goto(memberId);
+            await waitForPageLoad(page);
+
+            await memberDetailPage.clickModifyKarma();
+            await memberDetailPage.setKarmaValue(-10);
+
+            // Should show validation error
+            await expect(
+                memberDetailPage.modifyKarmaDialog.getByText(/cannot be negative/i)
+            ).toBeVisible();
+
+            // Submit button should be disabled
+            const submitButton = memberDetailPage.modifyKarmaDialog.getByRole(
+                "button",
+                { name: /set karma/i }
+            );
+            await expect(submitButton).toBeDisabled();
+        });
+
+        test("should validate that karma value cannot exceed 100,000", async ({
+            page,
+        }) => {
+            if (!memberId) test.skip();
+
+            await memberDetailPage.goto(memberId);
+            await waitForPageLoad(page);
+
+            await memberDetailPage.clickModifyKarma();
+            await memberDetailPage.setKarmaValue(100001);
+
+            // Should show validation error
+            await expect(
+                memberDetailPage.modifyKarmaDialog.getByText(/exceed 100,000/i)
+            ).toBeVisible();
+
+            // Submit button should be disabled
+            const submitButton = memberDetailPage.modifyKarmaDialog.getByRole(
+                "button",
+                { name: /set karma/i }
+            );
+            await expect(submitButton).toBeDisabled();
+        });
+
+        test("should allow optional description in modify karma dialog", async ({
+            page,
+        }) => {
+            if (!memberId) test.skip();
+
+            await memberDetailPage.goto(memberId);
+            await waitForPageLoad(page);
+
+            await memberDetailPage.clickModifyKarma();
+            await memberDetailPage.setKarmaValue(75);
+            // Don't set description, it should still work
+            await memberDetailPage.submitModifyKarma();
+
+            // Wait for success toast
+            await expect(
+                page.getByText(/karma.*updated successfully/i)
+            ).toBeVisible({
+                timeout: 5000,
+            });
+
+            // Verify karma was updated
+            const newKarma = await memberDetailPage.getKarmaAmount();
+            expect(Number(newKarma)).toBe(75);
+        });
+
+        test("should close modify karma dialog when cancel is clicked", async ({
+            page,
+        }) => {
+            if (!memberId) test.skip();
+
+            await memberDetailPage.goto(memberId);
+            await waitForPageLoad(page);
+
+            await memberDetailPage.clickModifyKarma();
+            await expect(memberDetailPage.modifyKarmaDialog).toBeVisible();
+
+            await memberDetailPage.closeModifyKarmaDialog();
+
+            // Dialog should be hidden
+            await expect(memberDetailPage.modifyKarmaDialog).not.toBeVisible();
+        });
+
+        test("should refresh activity timeline after setting karma", async ({
+            page,
+        }) => {
+            if (!memberId) test.skip();
+
+            await memberDetailPage.goto(memberId);
+            await waitForPageLoad(page);
+
+            const initialEventCount =
+                await memberDetailPage.getActivityEventCount();
+
+            await memberDetailPage.clickModifyKarma();
+            await memberDetailPage.setKarmaValue(50);
+            await memberDetailPage.setKarmaDescription("Set via modify dialog");
+            await memberDetailPage.submitModifyKarma();
+
+            // Wait for success toast
+            await expect(
+                page.getByText(/karma.*updated successfully/i)
+            ).toBeVisible({
+                timeout: 5000,
+            });
+
+            // Wait for activity timeline to update
+            await memberDetailPage.waitForActivityEvent();
+
+            const newEventCount =
+                await memberDetailPage.getActivityEventCount();
+            expect(newEventCount).toBeGreaterThan(initialEventCount);
+        });
+    });
+
     test.describe("Activity Timeline", () => {
         test("should display activity timeline", async ({ page }) => {
             if (!memberId) test.skip();

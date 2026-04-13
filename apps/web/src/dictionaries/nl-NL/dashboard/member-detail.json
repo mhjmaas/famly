@@ -13,7 +13,8 @@
         },
         "actions": {
           "editMember": "Lid Bewerken",
-          "removeMember": "Lid Verwijderen"
+          "removeMember": "Lid Verwijderen",
+          "modifyKarma": "Karma Aanpassen"
         },
         "karmaCard": {
           "amountLabel": "Karma Bedrag",
@@ -25,6 +26,24 @@
           "deductButton": "Trek Karma af",
           "success": "Karma succesvol bijgewerkt",
           "error": "Kan karma niet bijwerken"
+        },
+        "modifyKarmaDialog": {
+          "title": "Karma Aanpassen",
+          "description": "Zet de karma van {name} op een specifieke waarde",
+          "valueLabel": "Karma Waarde",
+          "valuePlaceholder": "bijv., 50",
+          "valueHelper": "Voer een waarde tussen 0 en 100.000 in",
+          "descriptionLabel": "Beschrijving (optioneel)",
+          "descriptionPlaceholder": "Leg uit waarom je dit verandert...",
+          "cancel": "Annuleren",
+          "save": "Karma Instellen",
+          "success": "Karma succesvol bijgewerkt"
+        },
+        "errors": {
+          "modifyKarmaFailed": "Kan karma niet aanpassen",
+          "invalidValue": "Voer alstublieft een geldige karma-waarde in",
+          "valueTooHigh": "Karma-waarde kan niet hoger zijn dan 100.000",
+          "valueTooLow": "Karma-waarde kan niet negatief zijn"
         }
       }
     }
